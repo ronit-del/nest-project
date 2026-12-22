@@ -1,34 +1,48 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Inject, Param, Patch, Post, Query } from '@nestjs/common';
+import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { ProductsService } from './products.service.ts';
 import { CreateProductDto } from './dto/create-product.dto.ts';
 import { UpdateProductDto } from './dto/update-product.dto.ts';
 
+@ApiTags('Products (MongoDB + Elasticsearch + Redis)')
 @Controller('products')
 export class ProductsController {
-    constructor(private readonly productsService: ProductsService) { }
+    constructor(
+        @Inject(ProductsService)
+        private readonly productsService: ProductsService,
+    ) { }
 
+    @ApiOperation({ summary: 'Create product in MongoDB & index in Elasticsearch' })
     @Post()
-    create(@Body() createProductDto: CreateProductDto) {
-        return this.productsService.create(createProductDto);
+    create(@Body() dto: CreateProductDto) {
+        return this.productsService.create(dto);
     }
 
+    @ApiOperation({ summary: 'List products (cached in Redis)' })
     @Get()
     findAll() {
         return this.productsService.findAll();
     }
 
+    @ApiOperation({ summary: 'Fuzzy full-text search via Elasticsearch' })
+    @Get('search')
+    @ApiQuery({ name: 'q', example: 'keybord' })
+    search(@Query('q') q: string) {
+        return this.productsService.search(q);
+    }
+
     @Get(':id')
     findOne(@Param('id') id: string) {
-        return this.productsService.findOne(+id);
+        return this.productsService.findOne(id);
     }
 
     @Patch(':id')
-    update(@Param('id') id: string, @Body() updateProductDto: UpdateProductDto) {
-        return this.productsService.update(+id, updateProductDto);
+    update(@Param('id') id: string, @Body() dto: UpdateProductDto) {
+        return this.productsService.update(id, dto);
     }
 
     @Delete(':id')
     remove(@Param('id') id: string) {
-        return this.productsService.remove(+id);
+        return this.productsService.remove(id);
     }
 }
