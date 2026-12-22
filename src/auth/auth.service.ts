@@ -1,11 +1,75 @@
-import { Injectable } from '@nestjs/common';
-import { CreateAuthDto } from './dto/create-auth.dto.ts';
-import { UpdateAuthDto } from './dto/update-auth.dto.ts';
+import {
+    ConflictException,
+    Injectable,
+    UnauthorizedException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { randomBytes, scryptSync, timingSafeEqual } from 'crypto';
+import { User } from './entities/auth.entity.ts';
+import { CreateAuthDto } from './dto/register-auth.dto.ts';
+import { LoginAuthDto } from './dto/login-auth.dto.ts';
+import { Repository } from 'typeorm';
 
 @Injectable()
 export class AuthService {
-    create(createAuthDto: CreateAuthDto) {
-        return 'This action adds a new auth';
+    constructor(
+        @InjectRepository(User)
+        private readonly userRepository: Repository<User>,
+    ) { }
+
+    private hashPassword(password: string): string {
+        const salt = randomBytes(16).toString('hex');
+        const hash = scryptSync(password, salt, 64).toString('hex');
+
+        return `${salt}:${hash}`;
+    }
+
+    private verifyPassword(password: string, stored: string): boolean {
+        const [salt, key] = stored.split(':');
+
+        if (!salt || !key) {
+            return false;
+        }
+
+        const hashBuffer = scryptSync(password, salt, 64);
+        const keyBuffer = Buffer.from(key, 'hex');
+
+        return timingSafeEqual(hashBuffer, keyBuffer);
+    }
+
+    async register(dto: CreateAuthDto) {
+        const existing = await this.userRepository.findOneBy({ email: dto.email });
+
+        if (existing) {
+            throw new ConflictException('Email already registered');
+        }
+
+        const user = this.userRepository.create({
+            name: dto.name,
+            email: dto.email,
+            password: this.hashPassword(dto.password),
+        });
+
+        const saved = await this.userRepository.save(user);
+        const { password: _, ...result } = saved;
+        return result;
+    }
+
+    async login(dto: LoginAuthDto) {
+        const user = await this.userRepository.findOne({
+            where: { email: dto.email },
+            select: { id: true, email: true, password: true, },
+        });
+
+        if (!user || !this.verifyPassword(dto.password, user.password)) {
+            throw new UnauthorizedException('Invalid email or password');
+        }
+
+        const { password: _, ...result } = user;
+        return {
+            message: 'Login successful',
+            user: result,
+        };
     }
 
     findAll() {
@@ -14,10 +78,6 @@ export class AuthService {
 
     findOne(id: number) {
         return `This action returns a #${id} auth`;
-    }
-
-    update(id: number, updateAuthDto: UpdateAuthDto) {
-        return `This action updates a #${id} auth`;
     }
 
     remove(id: number) {
