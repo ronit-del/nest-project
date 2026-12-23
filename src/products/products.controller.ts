@@ -4,7 +4,7 @@ import { ProductsService } from './products.service.ts';
 import { CreateProductDto } from './dto/create-product.dto.ts';
 import { UpdateProductDto } from './dto/update-product.dto.ts';
 
-@ApiTags('Products (MongoDB + Elasticsearch + Redis)')
+@ApiTags('Products (MongoDB + ElasticSearch + Redis)')
 @Controller('products')
 export class ProductsController {
     constructor(
@@ -31,16 +31,19 @@ export class ProductsController {
         return this.productsService.search(q);
     }
 
+    @ApiOperation({ summary: 'Fetch an existing product by ID' })
     @Get(':id')
     findOne(@Param('id') id: string) {
         return this.productsService.findOne(id);
     }
 
+    @ApiOperation({ summary: 'Update an existing product by ID' })
     @Patch(':id')
     update(@Param('id') id: string, @Body() dto: UpdateProductDto) {
         return this.productsService.update(id, dto);
     }
 
+    @ApiOperation({ summary: 'Delete an existing product by ID' })
     @Delete(':id')
     remove(@Param('id') id: string) {
         return this.productsService.remove(id);

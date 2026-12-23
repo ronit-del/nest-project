@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module.ts';
 import { ProductsModule } from './products/products.module.ts';
 import { DatabaseModule } from './database/database.module.ts';
 import { SearchModule } from './search/search.module.ts';
+import { OrdersModule } from './orders/orders.module.ts';
 
 @Module({
     imports: [
@@ -14,6 +15,7 @@ import { SearchModule } from './search/search.module.ts';
         SearchModule,
         AuthModule,
         ProductsModule,
+        OrdersModule,
     ],
     controllers: [AppController],
     providers: [AppService],

@@ -11,6 +11,7 @@ import { SequelizeModule } from '@nestjs/sequelize';
                 uri: config.get<string>('MARIADB_URL'),
                 autoLoadModels: true,
                 synchronize: config.get<string>('NODE_ENV') !== 'production',
+                logging: false,
             }),
         }),
     ],

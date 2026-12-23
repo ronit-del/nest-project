@@ -61,23 +61,41 @@ export class ProductsService {
     }
 
     async search(query: string) {
-        // Full-text + fuzzy search via Elasticsearch
+        // Step 1: Search products in Elasticsearch
         const result = await this.elasticsearchService.search({
             index: this.esIndex,
             query: {
                 multi_match: {
-                    query,
+                    query: query,
                     fields: ['name^3', 'description', 'category^2', 'tags'],
                     fuzziness: 'AUTO',
                 },
             },
         });
 
-        return result.hits.hits.map((hit) => ({
+        // Step 2: Get search results
+        const hits = result.hits.hits;
+
+        // If no results found, return an empty array
+        if (hits.length === 0) return [];
+
+        // Step 3: Get product IDs from Elasticsearch results
+        const productIds = hits.map((hit) => hit._id).filter((id) => id !== undefined);
+
+        // Step 4: Find which products actually exist in MongoDB
+        const existingProducts = await this.productModel.find({ _id: { $in: productIds } }).select('_id').lean();
+
+        // Step 5: Get IDs of existing products
+        const existingProductIds = existingProducts.map((product) => product._id.toString());
+
+        // Step 6: Return only products that exist in MongoDB
+        const finalResults = hits.filter((hit) => typeof hit._id === 'string' && existingProductIds.includes(hit._id)).map((hit) => ({
             id: hit._id,
             score: hit._score,
             ...(hit._source as Record<string, unknown>),
         }));
+
+        return finalResults;
     }
 
     async findOne(id: string) {
@@ -85,13 +103,12 @@ export class ProductsService {
         if (!product) {
             throw new NotFoundException(`Product ${id} not found`);
         }
+
         return product;
     }
 
     async update(id: string, dto: UpdateProductDto) {
-        const updated = await this.productModel
-            .findByIdAndUpdate(id, dto, { new: true })
-            .lean();
+        const updated = await this.productModel.findByIdAndUpdate(id, dto, { new: true }).lean();
         if (!updated) {
             throw new NotFoundException(`Product ${id} not found`);
         }
@@ -102,6 +119,7 @@ export class ProductsService {
             doc: dto,
             refresh: true,
         });
+
         await this.cacheManager.del(this.allProductsCacheKey);
 
         return updated;
@@ -118,6 +136,7 @@ export class ProductsService {
             id,
             refresh: true,
         });
+
         await this.cacheManager.del(this.allProductsCacheKey);
 
         return { deleted: true, id };
